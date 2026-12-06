@@ -15,7 +15,9 @@ jobs:
       - name: Extract project
         run: |
           unzip -o Catatan-Keuangan-Harian-Proyek.zip -d extracted
-          cp -r extracted/Catatan-Keuangan-Harian-Proyek/. .
+          find extracted -name settings.gradle.kts -exec dirname {} \; | head -1 > project_path.txt
+          PROJECT_DIR=$(cat project_path.txt)
+          cp -r "$PROJECT_DIR"/. .
 
       - uses: actions/setup-java@v4
         with:
