@@ -1,71 +1,31 @@
-name: Build APK
-
-on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'Catatan-Keuangan-Harian-Proyek.zip'
-      - '.github/workflows/build-apk.yml'
-
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Extract and configure project
         run: |
           set -e
+
           mkdir -p extracted
+
           unzip -o Catatan-Keuangan-Harian-Proyek.zip -d extracted
 
           SETTINGS_FILE=$(find extracted -name settings.gradle.kts -print -quit)
 
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "File settings.gradle.kts tidak ditemukan"
+            echo "ERROR: settings.gradle.kts tidak ditemukan"
+            find extracted -maxdepth 3 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
           rsync -a --exclude='.github' "$PROJECT_DIR"/ ./
 
-          test -f app/build.gradle.kts
+          if [ ! -f app/build.gradle.kts ]; then
+            echo "ERROR: app/build.gradle.kts tidak ditemukan"
+            exit 1
+          fi
 
-          cat >> app/build.gradle.kts <<'EOF'
+          echo "Project berhasil diekstrak"
+          echo "Direktori: $PROJECT_DIR"
 
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-
-          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          EOF
-
-      - name: Build APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: aplikasi-keuangan
-          path: app/build/outputs/apk/debug/app-debug.apk
+          echo "Memeriksa konfigurasi Gradle..."
+          grep -n "jvmTarget\|sourceCompatibility" app/build.gradle.kts || true
