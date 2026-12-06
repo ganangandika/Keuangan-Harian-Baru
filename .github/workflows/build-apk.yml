@@ -1,3 +1,4 @@
+
 name: Build APK Android
 
 on:
@@ -37,6 +38,16 @@ jobs:
           rsync -a --exclude='.github' "$PROJECT_DIR"/ ./
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
+
+      - name: Set Java target 17
+        run: |
+          cat >> app/build.gradle.kts <<'EOF'
+
+          tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+              sourceCompatibility = "17"
+              targetCompatibility = "17"
+          }
+          EOF
 
       - name: Install Gradle
         run: |
