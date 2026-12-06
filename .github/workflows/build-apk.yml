@@ -56,7 +56,9 @@ jobs:
           curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
-
+      - name: Fix Kotlin error
+        run: |
+          sed -i 's/text(title, 25, Color.rgb/text(title, 25f, Color.rgb/' app/src/main/java/com/ganangandika/keuangan/MainActivity.kt
       - name: Build APK
         run: gradle assembleDebug
 
