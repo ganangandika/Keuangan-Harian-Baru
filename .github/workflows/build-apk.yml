@@ -5,33 +5,67 @@ on:
   push:
     paths:
       - 'Catatan-Keuangan-Harian-Proyek.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Extract project
-        run: |
-          unzip -o Catatan-Keuangan-Harian-Proyek.zip -d extracted
-          find extracted -name settings.gradle.kts -exec dirname {} \; | head -1 > project_path.txt
-          PROJECT_DIR=$(cat project_path.txt)
-          cp -r "$PROJECT_DIR"/. .
-
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract and configure project
+        run: |
+          set -e
+          mkdir -p extracted
+          unzip -o Catatan-Keuangan-Harian-Proyek.zip -d extracted
+
+          SETTINGS_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "File settings.gradle.kts tidak ditemukan"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          rsync -a --exclude='.github' "$PROJECT_DIR"/ ./
+
+          test -f app/build.gradle.kts
+
+          cat >> app/build.gradle.kts <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
 
       - name: Build APK
         run: gradle assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: aplikasi-keuangan
           path: app/build/outputs/apk/debug/app-debug.apk
